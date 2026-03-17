@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>給与明細管理</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-light: #eff6ff;
+      --success: #16a34a;
+      --success-light: #f0fdf4;
+      --danger: #dc2626;
+      --danger-light: #fef2f2;
+      --warning: #d97706;
+      --warning-light: #fffbeb;
+      --income: #0891b2;
+      --income-light: #ecfeff;
+      --deduction: #9333ea;
+      --deduction-light: #faf5ff;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --text-light: #94a3b8;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    /* ===== HEADER ===== */
+    .header {
+      background: var(--primary);
+      color: white;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(37,99,235,0.3);
+    }
+    .header h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .api-key-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .api-key-wrap label {
+      font-size: 12px;
+      opacity: 0.85;
+      white-space: nowrap;
+    }
+    .api-key-input {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 6px;
+      color: white;
+      padding: 5px 10px;
+      font-size: 12px;
+      width: 240px;
+      outline: none;
+      transition: background 0.2s;
+    }
+    .api-key-input::placeholder { color: rgba(255,255,255,0.5); }
+    .api-key-input:focus { background: rgba(255,255,255,0.25); }
+
+    /* ===== NAV TABS ===== */
+    .nav {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      padding: 0 24px;
+      gap: 4px;
+    }
+    .nav-tab {
+      padding: 14px 20px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .nav-tab:hover { color: var(--primary); }
+    .nav-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    /* ===== MAIN CONTENT ===== */
+    .main { max-width: 1100px; margin: 0 auto; padding: 28px 24px; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ===== CARDS ===== */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title .icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    /* ===== UPLOAD ZONE ===== */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: var(--bg);
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+    .upload-icon { font-size: 40px; margin-bottom: 12px; }
+    .upload-title { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .upload-sub { font-size: 13px; color: var(--text-muted); }
+    .upload-btn {
+      display: inline-block;
+      margin-top: 16px;
+      padding: 8px 20px;
+      background: var(--primary);
+      color: white;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    /* ===== PASSWORD FIELD ===== */
+    .pw-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 16px;
+      padding: 14px 16px;
+      background: var(--warning-light);
+      border: 1px solid #fbbf24;
+      border-radius: 8px;
+    }
+    .pw-row label { font-size: 13px; font-weight: 600; color: var(--warning); white-space: nowrap; }
+    .pw-input {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .pw-input:focus { border-color: var(--primary); }
+    .pw-hint { font-size: 11px; color: var(--text-muted); }
+
+    /* ===== PARSE BTN ===== */
+    .parse-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .selected-file {
+      flex: 1;
+      font-size: 13px;
+      color: var(--text-muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .selected-file.has-file { color: var(--text); font-weight: 500; }
+
+    /* ===== BUTTONS ===== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 18px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: white; }
+    .btn-success:hover:not(:disabled) { background: #15803d; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+    .btn-outline {
+      background: white;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover:not(:disabled) { background: var(--bg); }
+    .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+    /* ===== SPINNER ===== */
+    .spinner {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 20px;
+      color: var(--primary);
+      font-weight: 500;
+    }
+    .spinner.show { display: flex; }
+    .spin {
+      width: 20px; height: 20px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== REVIEW FORM ===== */
+    .review-form { display: none; }
+    .review-form.show { display: block; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .form-group input, .form-group select {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--primary); }
+
+    .section-label {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .section-label.income { background: var(--income-light); color: var(--income); }
+    .section-label.deduction { background: var(--deduction-light); color: var(--deduction); }
+
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 16px;
+    }
+    .items-table th {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 6px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .items-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .items-table input {
+      border: 1px solid transparent;
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 13px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .items-table input:focus { border-color: var(--primary); background: white; }
+    .items-table .amount-input { text-align: right; font-variant-numeric: tabular-nums; }
+    .items-table .del-btn {
+      background: none;
+      border: none;
+      color: var(--danger);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 15px;
+      line-height: 1;
+    }
+    .items-table .del-btn:hover { background: var(--danger-light); }
+
+    .add-item-btn {
+      background: none;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      width: 100%;
+      margin-bottom: 16px;
+    }
+    .add-item-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .totals-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .total-box {
+      padding: 12px 16px;
+      border-radius: 8px;
+      text-align: right;
+    }
+    .total-box.income { background: var(--income-light); border: 1px solid #a5f3fc; }
+    .total-box.deduction { background: var(--deduction-light); border: 1px solid #d8b4fe; }
+    .total-box.net { background: var(--success-light); border: 1px solid #86efac; }
+    .total-box .label { font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; }
+    .total-box .amount {
+      font-size: 18px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .total-box.income .amount { color: var(--income); }
+    .total-box.deduction .amount { color: var(--deduction); }
+    .total-box.net .amount { color: var(--success); }
+
+    .save-row { display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+    /* ===== ALERTS ===== */
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .alert.show { display: flex; align-items: flex-start; gap: 8px; }
+    .alert-error { background: var(--danger-light); color: var(--danger); border: 1px solid #fca5a5; }
+    .alert-success { background: var(--success-light); color: var(--success); border: 1px solid #86efac; }
+
+    /* ===== DASHBOARD ===== */
+    .year-selector {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .year-selector label { font-size: 13px; font-weight: 600; }
+    .year-selector select {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 14px;
+      outline: none;
+      background: white;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+    .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+    .kpi-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 99px;
+      margin-top: 6px;
+    }
+    .kpi-badge.up { background: #dcfce7; color: var(--success); }
+    .kpi-badge.down { background: var(--danger-light); color: var(--danger); }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+    }
+    .chart-wrap { position: relative; height: 260px; }
+
+    /* ===== HISTORY TABLE ===== */
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .export-btns { display: flex; gap: 8px; }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .data-table th {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 10px 14px;
+      text-align: left;
+      background: var(--bg);
+      border-bottom: 2px solid var(--border);
+    }
+    .data-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      vertical-align: middle;
+    }
+    .data-table tr:hover td { background: var(--primary-light); }
+    .data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .data-table .actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+    /* ===== MODAL ===== */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal {
+      background: white;
+      border-radius: 12px;
+      width: min(800px, 95vw);
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+    .modal-header {
+      padding: 20px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header h3 { font-size: 16px; font-weight: 700; }
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      color: var(--text-muted);
+      padding: 4px;
+      line-height: 1;
+    }
+    .modal-body { padding: 20px 24px 24px; }
+
+    /* ===== EMPTY STATE ===== */
+    .empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+    .empty-icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-title { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+
+    /* ===== YEAR COMPARE ===== */
+    .yoy-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .yoy-card {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 16px;
+      border: 1px solid var(--border);
+    }
+    .yoy-year { font-size: 20px; font-weight: 800; margin-bottom: 10px; color: var(--primary); }
+    .yoy-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--border); }
+    .yoy-row:last-child { border-bottom: none; }
+    .yoy-row .label { font-size: 12px; color: var(--text-muted); }
+    .yoy-row .val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* ===== MONTH BADGE ===== */
+    .month-badge {
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--bg);
+      padding: 2px 8px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+    }
+
+    /* ===== FILE LIST ===== */
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--bg);
+      border-radius: 6px;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+    .file-item .file-icon { color: var(--danger); font-size: 15px; }
+    .file-item .file-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-item .file-remove {
+      background: none; border: none; color: var(--text-muted);
+      cursor: pointer; padding: 2px 5px; border-radius: 4px; font-size: 13px;
+    }
+    .file-item .file-remove:hover { background: var(--danger-light); color: var(--danger); }
+
+    /* ===== BATCH STATUS ===== */
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+    }
+    .status-badge.ok { background: var(--success-light); color: var(--success); }
+    .status-badge.error { background: var(--danger-light); color: var(--danger); }
+    .status-badge.pending { background: var(--bg); color: var(--text-muted); border: 1px solid var(--border); }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 768px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .chart-grid { grid-template-columns: 1fr; }
+      .form-row { grid-template-columns: 1fr 1fr; }
+      .totals-grid { grid-template-columns: 1fr; }
+      .api-key-input { width: 160px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <h1>📊 給与明細管理</h1>
+  <div class="header-actions">
+    <div class="api-key-wrap">
+      <label for="apiKey">Gemini APIキー</label>
+      <input type="password" id="apiKey" class="api-key-input" placeholder="AIzaSy..." autocomplete="off">
+    </div>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-tab active" data-tab="upload">📥 明細を登録</div>
+  <div class="nav-tab" data-tab="dashboard">📈 ダッシュボード</div>
+  <div class="nav-tab" data-tab="history">🗂 履歴・エクスポート</div>
+</nav>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- ====== TAB: UPLOAD ====== -->
+  <div id="tab-upload" class="tab-content active">
+
+    <div class="card">
+      <div class="card-title">
+        <span class="icon" style="background:#eff6ff;">📄</span>
+        給与明細PDFをアップロード
+      </div>
+
+      <!-- Alert -->
+      <div id="uploadAlert" class="alert alert-error"></div>
+
+      <!-- Drop zone -->
+      <div class="upload-zone" id="dropZone">
+        <div class="upload-icon">📂</div>
+        <div class="upload-title">PDFをここにドラッグ＆ドロップ（複数可）</div>
+        <div class="upload-sub">または</div>
+        <label class="upload-btn" for="fileInput">ファイルを選択</label>
+        <input type="file" id="fileInput" accept=".pdf" multiple style="display:none">
+      </div>
+
+      <!-- Selected file list -->
+      <div id="fileList" style="display:none; margin-top:12px;">
+        <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">選択中のファイル</div>
+        <div id="fileListItems"></div>
+      </div>
+
+      <!-- Password -->
+      <div class="pw-row" style="margin-top:12px;">
+        <label>🔐 PDFパスワード</label>
+        <input type="password" id="pdfPassword" class="pw-input" placeholder="パスワードがない場合は空欄">
+        <span class="pw-hint">全ファイル共通</span>
+      </div>
+
+      <!-- Progress bar -->
+      <div id="progressWrap" style="display:none; margin-top:14px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+          <span style="font-size:13px;font-weight:600;color:var(--primary)" id="progressLabel">解析中...</span>
+          <span style="font-size:12px;color:var(--text-muted)" id="progressCount"></span>
+        </div>
+        <div style="height:6px;background:var(--border);border-radius:99px;overflow:hidden;">
+          <div id="progressBar" style="height:100%;background:var(--primary);border-radius:99px;transition:width 0.3s;width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Parse button -->
+      <div style="display:flex;justify-content:flex-end;margin-top:14px;gap:10px;">
+        <button class="btn btn-outline" id="resetBtn" style="display:none" onclick="resetForm()">✕ リセット</button>
+        <button class="btn btn-primary" id="parseBtn" disabled>
+          ✨ AIで一括解析
+        </button>
+      </div>
+    </div>
+
+    <!-- Batch Results -->
+    <div id="batchResults" style="display:none;">
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+          <div class="card-title" style="margin-bottom:0">
+            <span class="icon" style="background:#f0fdf4;">✅</span>
+            解析結果
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="batchSummaryLabel" style="font-size:13px;color:var(--text-muted)"></span>
+            <button class="btn btn-success" id="batchSaveBtn" onclick="saveBatch()">💾 チェックした明細を保存</button>
+          </div>
+        </div>
+        <div id="batchAlert" class="alert alert-error"></div>
+        <div id="batchSuccessAlert" class="alert alert-success"></div>
+        <table class="data-table" id="batchTable">
+          <thead>
+            <tr>
+              <th style="width:36px"><input type="checkbox" id="checkAll" onchange="toggleAllChecks(this.checked)"></th>
+              <th>ファイル名</th>
+              <th>種別</th>
+              <th>年月</th>
+              <th>会社名</th>
+              <th class="num">支給合計</th>
+              <th class="num">手取り額</th>
+              <th>状態</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="batchBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== TAB: DASHBOARD ====== -->
+  <div id="tab-dashboard" class="tab-content">
+
+    <div id="dashEmpty" class="card empty" style="display:none">
+      <div class="empty-icon">📭</div>
+      <div class="empty-title">データがありません</div>
+      <p>「明細を登録」タブからPDFをアップロードしてください</p>
+    </div>
+
+    <div id="dashContent">
+      <!-- Year Selector -->
+      <div class="year-selector">
+        <label>表示年</label>
+        <select id="yearSelect" onchange="renderDashboard()"></select>
+        <span class="month-badge" id="monthsBadge"></span>
+      </div>
+
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">💰 総年収（給与＋賞与）</div>
+          <div class="kpi-value" id="kpiIncome" style="color:var(--income)">—</div>
+          <div id="kpiIncomeBadge"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">💵 手取り年収（給与＋賞与）</div>
+          <div class="kpi-value" id="kpiNet" style="color:var(--success)">—</div>
+          <div id="kpiNetBadge"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🎁 賞与合計（支給）</div>
+          <div class="kpi-value" id="kpiBonus" style="color:var(--warning)">—</div>
+          <div class="kpi-sub" id="kpiBonusSub"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">📅 月平均給与（手取り）</div>
+          <div class="kpi-value" id="kpiAvgNet">—</div>
+          <div class="kpi-sub" id="kpiAvgSub"></div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="chart-grid">
+        <div class="card" style="margin-bottom:0">
+          <div class="card-title">
+            月別給与推移
+            <span style="font-size:11px;font-weight:400;color:var(--text-muted);margin-left:6px;">📌 バーをクリックで内訳を表示</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="monthlyChart" style="cursor:pointer"></canvas>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <div class="card-title" id="breakdownTitle">支給内訳</div>
+          <div class="chart-wrap">
+            <canvas id="breakdownChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Year Compare -->
+      <div class="card" style="margin-top:20px">
+        <div class="card-title">📊 年別サマリー・前年比</div>
+        <div class="yoy-grid" id="yoyGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== TAB: HISTORY ====== -->
+  <div id="tab-history" class="tab-content">
+    <div class="card">
+      <div class="history-header">
+        <div class="card-title" style="margin-bottom:0">登録済み給与明細一覧</div>
+        <div class="export-btns">
+          <button class="btn btn-outline btn-sm" onclick="exportData('excel')">📊 Excel出力</button>
+          <button class="btn btn-outline btn-sm" onclick="exportData('csv')">📋 CSV出力</button>
+        </div>
+      </div>
+
+      <div id="historyEmpty" class="empty" style="display:none">
+        <div class="empty-icon">📭</div>
+        <div class="empty-title">データがありません</div>
+        <p>「明細を登録」タブからPDFをアップロードしてください</p>
+      </div>
+
+      <div id="historyTableWrap">
+        <table class="data-table" id="historyTable">
+          <thead>
+            <tr>
+              <th>年月</th>
+              <th>種別</th>
+              <th>会社名</th>
+              <th class="num">支給合計</th>
+              <th class="num">控除合計</th>
+              <th class="num">手取り額</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>✏️ 明細を編集</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="modalAlert" class="alert alert-error"></div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>種別</label>
+          <select id="mRecordType">
+            <option value="給与">💴 給与</option>
+            <option value="賞与">🎁 賞与</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>年</label>
+          <input type="number" id="mYear" min="2000" max="2099">
+        </div>
+        <div class="form-group">
+          <label>月</label>
+          <input type="number" id="mMonth" min="1" max="12">
+        </div>
+        <div class="form-group">
+          <label>会社名</label>
+          <input type="text" id="mCompany">
+        </div>
+      </div>
+
+      <div class="section-label income">
+        <span>💰 支給項目</span>
+        <span id="mIncomeTotalDisplay" style="font-size:14px;font-weight:800;">¥0</span>
+      </div>
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th style="width:50%">項目名</th>
+            <th style="width:40%;text-align:right">金額（円）</th>
+            <th style="width:10%"></th>
+          </tr>
+        </thead>
+        <tbody id="mIncomeItems"></tbody>
+      </table>
+      <button class="add-item-btn" onclick="addItemModal('income')">＋ 支給項目を追加</button>
+
+      <div class="section-label deduction">
+        <span>📤 控除項目</span>
+        <span id="mDeductionTotalDisplay" style="font-size:14px;font-weight:800;">¥0</span>
+      </div>
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th style="width:50%">項目名</th>
+            <th style="width:40%;text-align:right">金額（円）</th>
+            <th style="width:10%"></th>
+          </tr>
+        </thead>
+        <tbody id="mDeductionItems"></tbody>
+      </table>
+      <button class="add-item-btn" onclick="addItemModal('deduction')">＋ 控除項目を追加</button>
+
+      <div class="totals-grid">
+        <div class="total-box income">
+          <div class="label">支給合計</div>
+          <div class="amount" id="mTotalIncomeDisplay">¥0</div>
+        </div>
+        <div class="total-box deduction">
+          <div class="label">控除合計</div>
+          <div class="amount" id="mTotalDeductionDisplay">¥0</div>
+        </div>
+        <div class="total-box net">
+          <div class="label">差引支給額</div>
+          <div class="amount" id="mTotalNetDisplay">¥0</div>
+        </div>
+      </div>
+
+      <div class="save-row">
+        <button class="btn btn-outline" onclick="closeModal()">キャンセル</button>
+        <button class="btn btn-success" onclick="saveModal()">💾 更新する</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===========================
+// STATE
+// ===========================
+let selectedFiles = [];      // File[] — 選択中のPDFファイル群
+let parsedResults = [];      // {file, status, data, error}[] — 解析結果
+let pendingEditIdx = null;   // バッチ編集中のインデックス
+let batchEditMode = false;   // true=バッチ内編集, false=履歴編集
+let summaryData = { years: [], records: [] };
+let editingId = null;
+let monthlyChart = null;
+let breakdownChart = null;
+
+// ===========================
+// INIT
+// ===========================
+document.addEventListener('DOMContentLoaded', () => {
+  // Restore API key
+  const saved = localStorage.getItem('geminiApiKey');
+  if (saved) document.getElementById('apiKey').value = saved;
+  document.getElementById('apiKey').addEventListener('change', () => {
+    localStorage.setItem('geminiApiKey', document.getElementById('apiKey').value);
+  });
+
+  setupDropZone();
+  setupTabs();
+  loadData();
+});
+
+// ===========================
+// TABS
+// ===========================
+function setupTabs() {
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+      if (tab.dataset.tab === 'dashboard') renderDashboard();
+      if (tab.dataset.tab === 'history') renderHistory();
+    });
+  });
+}
+
+// ===========================
+// DROP ZONE（複数ファイル対応）
+// ===========================
+function setupDropZone() {
+  const zone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const files = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf');
+    if (files.length) addFiles(files);
+    else showAlert('uploadAlert', 'PDFファイルを選択してください');
+  });
+
+  fileInput.addEventListener('change', () => {
+    const files = Array.from(fileInput.files);
+    if (files.length) addFiles(files);
+  });
+
+  document.getElementById('parseBtn').addEventListener('click', parseBatch);
+}
+
+function addFiles(files) {
+  // 重複除去して追加
+  files.forEach(f => {
+    if (!selectedFiles.find(s => s.name === f.name && s.size === f.size)) {
+      selectedFiles.push(f);
+    }
+  });
+  renderFileList();
+  hideAlert('uploadAlert');
+}
+
+function removeFile(idx) {
+  selectedFiles.splice(idx, 1);
+  renderFileList();
+}
+
+function renderFileList() {
+  const wrap = document.getElementById('fileList');
+  const container = document.getElementById('fileListItems');
+  if (selectedFiles.length === 0) {
+    wrap.style.display = 'none';
+    document.getElementById('parseBtn').disabled = true;
+    document.getElementById('resetBtn').style.display = 'none';
+    return;
+  }
+  wrap.style.display = 'block';
+  document.getElementById('parseBtn').disabled = false;
+  document.getElementById('resetBtn').style.display = 'inline-flex';
+  container.innerHTML = selectedFiles.map((f, i) => `
+    <div class="file-item">
+      <span class="file-icon">📄</span>
+      <span class="file-name">${escHtml(f.name)}</span>
+      <span style="font-size:11px;color:var(--text-muted)">${(f.size/1024).toFixed(0)}KB</span>
+      <button class="file-remove" onclick="removeFile(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+// ===========================
+// PARSE（一括処理）
+// ===========================
+async function parseBatch() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) { showAlert('uploadAlert', 'Gemini APIキーを入力してください（右上）'); return; }
+  if (!selectedFiles.length) { showAlert('uploadAlert', 'PDFファイルを選択してください'); return; }
+
+  const password = document.getElementById('pdfPassword').value;
+  parsedResults = [];
+  hideAlert('uploadAlert');
+  document.getElementById('batchResults').style.display = 'none';
+  document.getElementById('parseBtn').disabled = true;
+
+  // プログレス表示
+  const progressWrap = document.getElementById('progressWrap');
+  const progressBar = document.getElementById('progressBar');
+  const progressLabel = document.getElementById('progressLabel');
+  const progressCount = document.getElementById('progressCount');
+  progressWrap.style.display = 'block';
+
+  for (let i = 0; i < selectedFiles.length; i++) {
+    const f = selectedFiles[i];
+    progressLabel.textContent = `解析中: ${f.name}`;
+    progressCount.textContent = `${i + 1} / ${selectedFiles.length}`;
+    progressBar.style.width = `${(i / selectedFiles.length) * 100}%`;
+
+    const formData = new FormData();
+    formData.append('pdf', f);
+    formData.append('api_key', apiKey);
+    formData.append('password', password);
+
+    try {
+      const res = await fetch('/api/parse', { method: 'POST', body: formData });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        parsedResults.push({ file: f, status: 'error', error: `HTTP ${res.status}` });
+        continue;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.detail) console.error('[エラー詳細]', data.detail);
+        parsedResults.push({ file: f, status: 'error', error: data.error || '解析失敗' });
+      } else {
+        parsedResults.push({ file: f, status: 'ok', data });
+      }
+    } catch (e) {
+      parsedResults.push({ file: f, status: 'error', error: e.message });
+    }
+  }
+
+  // 完了
+  progressBar.style.width = '100%';
+  progressLabel.textContent = '解析完了！';
+  progressCount.textContent = `${selectedFiles.length} / ${selectedFiles.length}`;
+  setTimeout(() => { progressWrap.style.display = 'none'; }, 800);
+
+  document.getElementById('parseBtn').disabled = false;
+  renderBatchResults();
+}
+
+// ===========================
+// バッチ結果表示
+// ===========================
+function renderBatchResults() {
+  const wrap = document.getElementById('batchResults');
+  const tbody = document.getElementById('batchBody');
+  const okCount = parsedResults.filter(r => r.status === 'ok').length;
+  const errCount = parsedResults.filter(r => r.status === 'error').length;
+
+  document.getElementById('batchSummaryLabel').textContent =
+    `成功 ${okCount}件 / エラー ${errCount}件`;
+  document.getElementById('batchSaveBtn').textContent =
+    `💾 チェックした明細を保存`;
+
+  hideAlert('batchAlert');
+  hideAlert('batchSuccessAlert');
+
+  tbody.innerHTML = parsedResults.map((r, i) => {
+    const d = r.data || {};
+    const checked = r.status === 'ok' ? 'checked' : '';
+    const disabled = r.status !== 'ok' ? 'disabled' : '';
+    const ymLabel = d.year && d.month ? `${d.year}年${d.month}月` : '—';
+    const typeLabel = typeBadge(d.record_type || '給与');
+    const badge = r.status === 'ok'
+      ? '<span class="status-badge ok">✓ 成功</span>'
+      : `<span class="status-badge error">✗ エラー</span>`;
+    const editBtn = r.status === 'ok'
+      ? `<button class="btn btn-outline btn-sm" onclick="openBatchEdit(${i})">✏️ 編集</button>`
+      : `<span style="font-size:11px;color:var(--danger);max-width:140px;display:inline-block">${escHtml(r.error || '')}</span>`;
+
+    return `<tr>
+      <td><input type="checkbox" class="batch-check" data-idx="${i}" ${checked} ${disabled}></td>
+      <td style="font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(r.file.name)}</td>
+      <td>${typeLabel}</td>
+      <td><strong>${ymLabel}</strong></td>
+      <td style="font-size:12px">${escHtml(d.company || '—')}</td>
+      <td class="num" style="color:var(--income)">${d.total_income ? fmt(d.total_income) : '—'}</td>
+      <td class="num" style="color:var(--success);font-weight:700">${d.net_income ? fmt(d.net_income) : '—'}</td>
+      <td>${badge}</td>
+      <td>${editBtn}</td>
+    </tr>`;
+  }).join('');
+
+  wrap.style.display = 'block';
+  wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // 全選択チェックボックスの状態を同期
+  document.getElementById('checkAll').checked = okCount > 0;
+}
+
+function toggleAllChecks(checked) {
+  document.querySelectorAll('.batch-check:not(:disabled)').forEach(cb => cb.checked = checked);
+}
+
+// ===========================
+// バッチ内編集（モーダル流用）
+// ===========================
+function openBatchEdit(idx) {
+  const r = parsedResults[idx];
+  if (!r || r.status !== 'ok') return;
+  pendingEditIdx = idx;
+  batchEditMode = true;
+
+  const d = r.data;
+  document.getElementById('mRecordType').value = d.record_type || '給与';
+  document.getElementById('mYear').value = d.year || '';
+  document.getElementById('mMonth').value = d.month || '';
+  document.getElementById('mCompany').value = d.company || '';
+  renderModalItems('mIncomeItems', d.income_items || [], 'income');
+  renderModalItems('mDeductionItems', d.deduction_items || [], 'deduction');
+  updateModalTotals();
+  hideAlert('modalAlert');
+  document.getElementById('editModal').classList.add('show');
+}
+
+// ===========================
+// バッチ一括保存
+// ===========================
+async function saveBatch() {
+  const checks = Array.from(document.querySelectorAll('.batch-check:checked'));
+  if (checks.length === 0) {
+    showAlert('batchAlert', '保存する明細を1件以上チェックしてください');
+    return;
+  }
+
+  hideAlert('batchAlert');
+  document.getElementById('batchSaveBtn').disabled = true;
+
+  let saved = 0, errors = [];
+  for (const cb of checks) {
+    const i = parseInt(cb.dataset.idx);
+    const r = parsedResults[i];
+    if (!r || r.status !== 'ok') continue;
+    try {
+      const res = await fetch('/api/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(r.data)
+      });
+      const json = await res.json();
+      if (!res.ok) errors.push(`${r.data.year}年${r.data.month}月: ${json.error}`);
+      else saved++;
+    } catch (e) {
+      errors.push(`${r.file.name}: ${e.message}`);
+    }
+  }
+
+  document.getElementById('batchSaveBtn').disabled = false;
+  await loadData();
+
+  if (errors.length) {
+    showAlert('batchAlert', `${saved}件保存 / エラー: ${errors.join(' | ')}`);
+  } else {
+    const el = document.getElementById('batchSuccessAlert');
+    el.textContent = `✅ ${saved}件の給与明細を保存しました！`;
+    el.className = 'alert alert-success show';
+    setTimeout(() => resetForm(), 2500);
+  }
+}
+
+function resetForm() {
+  selectedFiles = [];
+  parsedResults = [];
+  document.getElementById('fileInput').value = '';
+  document.getElementById('pdfPassword').value = '';
+  document.getElementById('fileList').style.display = 'none';
+  document.getElementById('fileListItems').innerHTML = '';
+  document.getElementById('parseBtn').disabled = true;
+  document.getElementById('resetBtn').style.display = 'none';
+  document.getElementById('progressWrap').style.display = 'none';
+  document.getElementById('batchResults').style.display = 'none';
+  hideAlert('uploadAlert');
+}
+
+// ===========================
+// DATA LOAD
+// ===========================
+async function loadData() {
+  const res = await fetch('/api/summary');
+  summaryData = await res.json();
+}
+
+// ===========================
+// DASHBOARD
+// ===========================
+function renderDashboard() {
+  const { years, records } = summaryData;
+  const dashContent = document.getElementById('dashContent');
+  const dashEmpty = document.getElementById('dashEmpty');
+
+  if (!years || years.length === 0) {
+    dashContent.style.display = 'none';
+    dashEmpty.style.display = 'block';
+    return;
+  }
+  dashContent.style.display = 'block';
+  dashEmpty.style.display = 'none';
+
+  // Year selector
+  const sel = document.getElementById('yearSelect');
+  const prevYear = sel.value;
+  sel.innerHTML = '';
+  years.forEach(y => {
+    const opt = document.createElement('option');
+    opt.value = y.year;
+    opt.textContent = `${y.year}年`;
+    sel.appendChild(opt);
+  });
+  if (prevYear && years.find(y => y.year == prevYear)) sel.value = prevYear;
+  else sel.value = years[years.length - 1].year;
+
+  const selYear = parseInt(sel.value);
+  const yearData = years.find(y => y.year === selYear);
+  const yearRecords = (records || []).filter(r => r.year === selYear)
+    .sort((a, b) => a.month - b.month);
+
+  // Month badge
+  document.getElementById('monthsBadge').textContent = `${yearData.months}ヶ月分登録済み`;
+
+  // KPIs
+  document.getElementById('kpiIncome').textContent = fmtWan(yearData.total_income);
+  document.getElementById('kpiNet').textContent = fmtWan(yearData.net_income);
+  document.getElementById('kpiBonus').textContent = yearData.bonus_income ? fmtWan(yearData.bonus_income) : '—';
+  document.getElementById('kpiBonusSub').textContent = yearData.bonus_net ? `手取り ${fmtWan(yearData.bonus_net)}` : '';
+  document.getElementById('kpiAvgNet').textContent = fmt(yearData.avg_monthly_net);
+  document.getElementById('kpiAvgSub').textContent = yearData.months < 12 ? `（給与${yearData.months}ヶ月の平均）` : '';
+
+  // YoY badges
+  ['Income', 'Net'].forEach(key => {
+    const el = document.getElementById(`kpi${key}Badge`);
+    const diff = yearData[`yoy_${key.toLowerCase()}_diff`];
+    const pct = yearData[`yoy_${key.toLowerCase()}_pct`];
+    if (diff !== undefined) {
+      const up = diff >= 0;
+      el.innerHTML = `<span class="kpi-badge ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${fmt(Math.abs(diff))} (${up ? '+' : ''}${pct}%)</span>`;
+    } else {
+      el.innerHTML = '';
+    }
+  });
+
+  // Monthly chart（給与・賞与を色分け）
+  const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  const salaryRecords = yearRecords.filter(r => (r.record_type || '給与') === '給与');
+  const bonusRecords  = yearRecords.filter(r => r.record_type === '賞与');
+  const salaryData = months.map(m => { const r = salaryRecords.find(r => r.month === m); return r ? r.total_income : null; });
+  const salaryNet  = months.map(m => { const r = salaryRecords.find(r => r.month === m); return r ? r.net_income  : null; });
+  const bonusData  = months.map(m => { const r = bonusRecords.find(r => r.month === m);  return r ? r.total_income : null; });
+
+  if (monthlyChart) monthlyChart.destroy();
+  monthlyChart = new Chart(document.getElementById('monthlyChart'), {
+    type: 'bar',
+    data: {
+      labels: months.map(m => `${m}月`),
+      datasets: [
+        { label: '給与（支給）', data: salaryData, backgroundColor: 'rgba(8,145,178,0.75)', hoverBackgroundColor: 'rgba(8,145,178,1)',   borderRadius: 4 },
+        { label: '給与（手取）', data: salaryNet,  backgroundColor: 'rgba(22,163,74,0.75)',  hoverBackgroundColor: 'rgba(22,163,74,1)',    borderRadius: 4 },
+        { label: '賞与',        data: bonusData,   backgroundColor: 'rgba(217,119,6,0.8)',   hoverBackgroundColor: 'rgba(217,119,6,1)',    borderRadius: 4 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        y: { ticks: { callback: v => v ? `${(v/10000).toFixed(0)}万` : '0' } }
+      },
+      onClick: (event, elements) => {
+        if (!elements.length) return;
+        const { datasetIndex, index } = elements[0];
+        const month = index + 1;
+        // datasetIndex: 0=給与支給, 1=給与手取, 2=賞与
+        if (datasetIndex === 0) {
+          const r = salaryRecords.find(r => r.month === month);
+          if (r) updateBreakdownChart(r, `${selYear}年${month}月 給与 支給内訳`, false);
+        } else if (datasetIndex === 1) {
+          const r = salaryRecords.find(r => r.month === month);
+          if (r) updateBreakdownChart(r, `${selYear}年${month}月 給与 控除内訳`, true);
+        } else {
+          const r = bonusRecords.find(r => r.month === month);
+          if (r) updateBreakdownChart(r, `${selYear}年${month}月 賞与 支給内訳`, false);
+        }
+      }
+    }
+  });
+
+  // 初期表示：最新月の支給内訳
+  const latest = [...salaryRecords].sort((a, b) => b.month - a.month)[0]
+              || [...bonusRecords].sort((a, b) => b.month - a.month)[0];
+  if (latest) {
+    updateBreakdownChart(latest,
+      `${selYear}年${latest.month}月 ${latest.record_type || '給与'} 支給内訳`, false);
+  }
+
+  // YoY grid
+  const grid = document.getElementById('yoyGrid');
+  grid.innerHTML = '';
+  years.forEach(y => {
+    const div = document.createElement('div');
+    div.className = 'yoy-card';
+    const yoyRow = (label, diff, pct) => diff !== undefined
+      ? `<div class="yoy-row"><span class="label">${label}</span><span class="val" style="color:${diff>=0?'var(--success)':'var(--danger)'}">${diff>=0?'▲':'▼'} ${fmt(Math.abs(diff))} (${diff>=0?'+':''}${pct}%)</span></div>`
+      : '';
+    div.innerHTML = `
+      <div class="yoy-year">${y.year}年 <span class="month-badge">${y.months}ヶ月</span></div>
+      <div class="yoy-row"><span class="label">年収（支給合計）</span><span class="val">${fmtWan(y.total_income)}</span></div>
+      <div class="yoy-row"><span class="label">手取り年収</span><span class="val">${fmtWan(y.net_income)}</span></div>
+      <div class="yoy-row"><span class="label">控除合計</span><span class="val">${fmtWan(y.total_deduction)}</span></div>
+      <div class="yoy-row"><span class="label">月平均（支給）</span><span class="val">${fmt(y.avg_monthly_income)}</span></div>
+      ${yoyRow('前年比（支給）', y.yoy_income_diff, y.yoy_income_pct)}
+      ${yoyRow('前年比（手取り）', y.yoy_net_diff, y.yoy_net_pct)}
+    `;
+    grid.appendChild(div);
+  });
+}
+
+// ===========================
+// HISTORY
+// ===========================
+function renderHistory() {
+  const { records } = summaryData;
+  const empty = document.getElementById('historyEmpty');
+  const wrap = document.getElementById('historyTableWrap');
+  const tbody = document.getElementById('historyBody');
+
+  if (!records || records.length === 0) {
+    empty.style.display = 'block';
+    wrap.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  wrap.style.display = 'block';
+
+  tbody.innerHTML = '';
+  [...records].reverse().forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${r.year}年${r.month}月</strong></td>
+      <td>${typeBadge(r.record_type || '給与')}</td>
+      <td>${escHtml(r.company || '—')}</td>
+      <td class="num" style="color:var(--income)">${fmt(r.total_income)}</td>
+      <td class="num" style="color:var(--deduction)">${fmt(r.total_deduction)}</td>
+      <td class="num" style="color:var(--success);font-weight:700">${fmt(r.net_income)}</td>
+      <td>
+        <div class="actions">
+          <button class="btn btn-outline btn-sm" onclick="openEdit('${r.id}')">✏️ 編集</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteRecord('${r.id}', '${r.year}年${r.month}月${r.record_type || '給与'}')">🗑</button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ===========================
+// EDIT MODAL
+// ===========================
+function openEdit(id) {
+  const record = summaryData.records.find(r => r.id === id);
+  if (!record) return;
+  editingId = id;
+
+  document.getElementById('mRecordType').value = record.record_type || '給与';
+  document.getElementById('mYear').value = record.year;
+  document.getElementById('mMonth').value = record.month;
+  document.getElementById('mCompany').value = record.company || '';
+  renderModalItems('mIncomeItems', record.income_items || [], 'income');
+  renderModalItems('mDeductionItems', record.deduction_items || [], 'deduction');
+  updateModalTotals();
+  hideAlert('modalAlert');
+  document.getElementById('editModal').classList.add('show');
+}
+
+function renderModalItems(tbodyId, items, type) {
+  const tbody = document.getElementById(tbodyId);
+  tbody.innerHTML = '';
+  items.forEach(item => appendModalRow(tbody, item.name, item.amount, type));
+}
+
+function appendModalRow(tbody, name, amount, type) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input type="text" value="${escHtml(name)}" placeholder="項目名" oninput="updateModalTotals()"></td>
+    <td><input type="number" class="amount-input" value="${amount}" placeholder="0" oninput="updateModalTotals()"></td>
+    <td><button class="del-btn" onclick="this.closest('tr').remove(); updateModalTotals();">✕</button></td>
+  `;
+  tbody.appendChild(tr);
+}
+
+function addItemModal(type) {
+  const tbodyId = type === 'income' ? 'mIncomeItems' : 'mDeductionItems';
+  appendModalRow(document.getElementById(tbodyId), '', 0, type);
+  updateModalTotals();
+}
+
+function updateModalTotals() {
+  const inc = sumItems('mIncomeItems');
+  const ded = sumItems('mDeductionItems');
+  const net = inc - ded;
+  document.getElementById('mIncomeTotalDisplay').textContent = fmt(inc);
+  document.getElementById('mDeductionTotalDisplay').textContent = fmt(ded);
+  document.getElementById('mTotalIncomeDisplay').textContent = fmt(inc);
+  document.getElementById('mTotalDeductionDisplay').textContent = fmt(ded);
+  document.getElementById('mTotalNetDisplay').textContent = fmt(net);
+}
+
+async function saveModal() {
+  const year = parseInt(document.getElementById('mYear').value);
+  const month = parseInt(document.getElementById('mMonth').value);
+  if (!year || !month) { showAlert('modalAlert', '年と月を入力してください'); return; }
+
+  const income_items = collectModalItems('mIncomeItems');
+  const deduction_items = collectModalItems('mDeductionItems');
+  const total_income = income_items.reduce((s, i) => s + i.amount, 0);
+  const total_deduction = deduction_items.reduce((s, i) => s + i.amount, 0);
+
+  const payload = {
+    record_type: document.getElementById('mRecordType').value,
+    year, month,
+    company: document.getElementById('mCompany').value.trim(),
+    income_items, deduction_items,
+    total_income, total_deduction,
+    net_income: total_income - total_deduction
+  };
+
+  // バッチ編集モード：サーバー保存せず parsedResults を更新して再描画
+  if (batchEditMode && pendingEditIdx !== null) {
+    parsedResults[pendingEditIdx].data = payload;
+    closeModal();
+    renderBatchResults();
+    return;
+  }
+
+  // 履歴編集モード：サーバーに PUT
+  try {
+    const res = await fetch(`/api/records/${editingId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) { showAlert('modalAlert', data.error || '更新に失敗しました'); return; }
+    closeModal();
+    await loadData();
+    renderHistory();
+  } catch (e) {
+    showAlert('modalAlert', 'ネットワークエラー: ' + e.message);
+  }
+}
+
+function collectModalItems(tbodyId) {
+  const items = [];
+  document.querySelectorAll(`#${tbodyId} tr`).forEach(tr => {
+    const inputs = tr.querySelectorAll('input');
+    const name = inputs[0]?.value?.trim();
+    const amount = parseInt(inputs[1]?.value || 0) || 0;
+    if (name && amount > 0) items.push({ name, amount });
+  });
+  return items;
+}
+
+function closeModal() {
+  document.getElementById('editModal').classList.remove('show');
+  editingId = null;
+  pendingEditIdx = null;
+  batchEditMode = false;
+}
+
+// ===========================
+// DELETE
+// ===========================
+async function deleteRecord(id, label) {
+  if (!confirm(`${label}のデータを削除しますか？この操作は取り消せません。`)) return;
+  try {
+    await fetch(`/api/records/${id}`, { method: 'DELETE' });
+    await loadData();
+    renderHistory();
+  } catch (e) {
+    alert('削除に失敗しました: ' + e.message);
+  }
+}
+
+// ===========================
+// EXPORT
+// ===========================
+function exportData(type) {
+  window.location.href = `/api/export/${type}`;
+}
+
+// ===========================
+// UTILITIES
+// ===========================
+function fmt(n) {
+  if (n === null || n === undefined) return '—';
+  return '¥' + Number(n).toLocaleString('ja-JP');
+}
+
+function fmtWan(n) {
+  if (!n) return '—';
+  const man = Math.floor(n / 10000);
+  const rem = n % 10000;
+  return rem > 0 ? `${man.toLocaleString()}万${rem.toLocaleString()}円` : `${man.toLocaleString()}万円`;
+}
+
+// ===========================
+// 内訳ドーナツチャート更新
+// ===========================
+function updateBreakdownChart(record, title, showDeductions) {
+  const items = showDeductions
+    ? (record.deduction_items || [])
+    : (record.income_items  || []);
+
+  // カードタイトルも更新
+  document.getElementById('breakdownTitle').textContent = title;
+
+  const incomeColors  = ['#0891b2','#0284c7','#7c3aed','#db2777','#d97706','#16a34a','#dc2626','#64748b','#0e7490','#1d4ed8'];
+  const deductColors  = ['#7c3aed','#a855f7','#c026d3','#9333ea','#6d28d9','#db2777','#e11d48','#64748b','#475569','#334155'];
+
+  if (breakdownChart) breakdownChart.destroy();
+  breakdownChart = new Chart(document.getElementById('breakdownChart'), {
+    type: 'doughnut',
+    data: {
+      labels: items.map(i => i.name),
+      datasets: [{
+        data: items.map(i => i.amount),
+        backgroundColor: showDeductions ? deductColors : incomeColors,
+        borderWidth: 2,
+        hoverOffset: 8
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 10 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const val = ctx.parsed;
+              const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+              const pct = total > 0 ? (val / total * 100).toFixed(1) : 0;
+              return ` ${ctx.label}: ¥${val.toLocaleString()} (${pct}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+function escHtml(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function typeBadge(type) {
+  return type === '賞与'
+    ? '<span style="background:#fffbeb;color:#d97706;border:1px solid #fcd34d;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;">🎁 賞与</span>'
+    : '<span style="background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;">💴 給与</span>';
+}
+
+function showAlert(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = `alert ${id.includes('uccess') ? 'alert-success' : 'alert-error'} show`;
+}
+
+function hideAlert(id) {
+  document.getElementById(id).className = 'alert';
+}
+
+// Click outside modal to close
+document.getElementById('editModal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+</script>
+</body>
+</html>
